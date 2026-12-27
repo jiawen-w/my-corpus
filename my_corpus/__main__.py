@@ -41,6 +41,34 @@ def cmd_stats(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_export_my_books(args: argparse.Namespace) -> int:
+    src = Path(args.dir)
+    target = Path(args.target)
+    kb_target = target / "knowledge-base"
+    kb_target.mkdir(parents=True, exist_ok=True)
+    exported = 0
+    for fname in ("douban_reviews.json", "zhihu_creations.json", "wechat_articles.json"):
+        fp = src / fname
+        if not fp.exists():
+            continue
+        raw = json.loads(fp.read_text(encoding="utf-8"))
+        normalized = [
+            {
+                "title": r.get("title", ""),
+                "text": r.get("text", ""),
+                "url": r.get("url", ""),
+                "date": (r.get("date") or "")[:10],
+            }
+            for r in raw
+            if r.get("text")
+        ]
+        (kb_target / fname).write_text(json.dumps(normalized, ensure_ascii=False, indent=2), encoding="utf-8")
+        exported += len(normalized)
+        print(f"Exported {len(normalized):4d} items -> {kb_target / fname}")
+    print(f"Done! Total exported to my-books format: {exported} items.")
+    return 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(prog="my-corpus", description="Personal cross-platform writing corpus archiver & deduplicator")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -67,6 +95,11 @@ def main() -> int:
     p_stats = sub.add_parser("stats", help="Show corpus counts and character statistics")
     p_stats.add_argument("--dir", default="./data")
     p_stats.set_defaults(func=cmd_stats)
+
+    p_exp = sub.add_parser("export-my-books", help="Export clean JSONs directly into jiawen-w/my-books private/ format")
+    p_exp.add_argument("--dir", default="./data")
+    p_exp.add_argument("--target", default="./private")
+    p_exp.set_defaults(func=cmd_export_my_books)
 
     args = parser.parse_args()
     return args.func(args)
